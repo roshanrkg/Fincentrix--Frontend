@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin Sign In | Fincentrix</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../brand-logo.js"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4 font-sans antialiased">
+  <div class="w-full max-w-md">
+    <div class="text-center mb-7">
+      <fincentrix-logo layout="vertical" size="lg" theme="dark" badge="Super Admin" subtitle="Platform Governance & Audit Console"></fincentrix-logo>
+    </div>
+
+    <div class="rounded-2xl border border-slate-800 bg-slate-900/90 p-7 shadow-2xl">
+      <h2 class="text-lg font-bold text-white">Super Admin Sign In</h2>
+      <p class="text-xs text-slate-400 mt-1 mb-5">Manage loan products, operators, categories, and audit underwriting decisions.</p>
+
+      <div id="errorBox" class="hidden mb-4 rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-300"></div>
+
+      <form id="adminLoginForm" class="space-y-4">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Admin Email</label>
+          <input id="email" type="email" required value="admin@fincentrix.com"
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5">Password</label>
+          <input id="password" type="password" required placeholder="••••••••"
+            class="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs text-white outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20" />
+        </div>
+        <button id="submitBtn" type="submit"
+          class="w-full h-10 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center justify-center gap-2 transition cursor-pointer">
+          <i class="fa-solid fa-shield-halved"></i>
+          <span>Sign In to Admin Console</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = "http://127.0.0.1:3000/api";
+    if (localStorage.getItem("fincentrix_admin_token")) {
+      window.location.href = "index.html";
+    }
+
+    document.getElementById("adminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const errBox = document.getElementById("errorBox");
+      const btn = document.getElementById("submitBtn");
+      errBox.classList.add("hidden");
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API_BASE}/auth/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contact: document.getElementById("email").value.trim(),
+            password: document.getElementById("password").value
+          })
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || "Invalid credentials.");
+
+        const user = data.data || {};
+        if (user.role !== "admin") {
+          throw new Error("Access denied: Super Admin role required.");
+        }
+
+        localStorage.setItem("fincentrix_admin_token", user.token);
+        localStorage.setItem("fincentrix_admin_user", JSON.stringify(user));
+        window.location.href = "index.html";
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

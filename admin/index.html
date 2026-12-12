@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Super Admin Console | Fincentrix</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="../brand-logo.js"></script>
+</head>
+<body class="bg-slate-50 text-slate-900 font-sans antialiased overflow-x-hidden">
+  <!-- Mobile Top Bar -->
+  <header class="lg:hidden sticky top-0 z-[190] bg-slate-950 text-white px-4 py-3 flex items-center justify-between border-b border-slate-800">
+    <fincentrix-logo layout="horizontal" size="sm" theme="dark" badge="Super Admin"></fincentrix-logo>
+    <button id="mobileMenuBtn" type="button" class="p-2 rounded-lg text-slate-300 hover:bg-slate-800 hover:text-white cursor-pointer">
+      <i class="fa-solid fa-bars text-base"></i>
+    </button>
+  </header>
+
+  <!-- Mobile Backdrop -->
+  <div id="sidebarBackdrop" class="fixed inset-0 z-[200] bg-black/60 hidden lg:hidden"></div>
+
+  <div class="min-h-screen flex">
+    <!-- Sidebar -->
+    <aside id="adminSidebar" class="fixed inset-y-0 left-0 z-[210] w-64 bg-slate-950 text-slate-200 flex flex-col shrink-0 transform -translate-x-full lg:static lg:translate-x-0 transition-transform duration-200">
+      <div class="p-5 border-b border-slate-800 flex items-center justify-between">
+        <fincentrix-logo layout="horizontal" size="md" theme="dark" badge="Super Admin"></fincentrix-logo>
+        <button id="closeSidebarBtn" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-400 hover:text-white cursor-pointer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <nav class="p-3 space-y-1 flex-1 text-xs font-semibold">
+        <button data-tab="overview" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl bg-blue-600 text-white cursor-pointer">
+          <i class="fa-solid fa-chart-line w-4"></i><span>Overview &amp; Telemetry</span>
+        </button>
+        <button data-tab="loans" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800/70 cursor-pointer">
+          <i class="fa-solid fa-coins w-4"></i><span>Loan Products</span>
+        </button>
+        <button data-tab="operators" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800/70 cursor-pointer">
+          <i class="fa-solid fa-user-tie w-4"></i><span>Operators &amp; Categories</span>
+        </button>
+        <button data-tab="applications" class="nav-tab w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-slate-300 hover:bg-slate-800/70 cursor-pointer">
+          <i class="fa-solid fa-magnifying-glass-chart w-4"></i><span>Applications &amp; Audit</span>
+        </button>
+      </nav>
+      <div class="p-4 border-t border-slate-800 flex items-center justify-between text-xs">
+        <div>
+          <p id="adminName" class="font-bold text-white">Super Admin</p>
+          <p id="adminEmail" class="text-[11px] text-slate-400">admin@fincentrix.com</p>
+        </div>
+        <button id="logoutBtn" title="Sign Out" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 cursor-pointer">
+          <i class="fa-solid fa-right-from-bracket"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 space-y-6">
+      <div id="toast" class="hidden fixed top-5 right-5 z-[300] px-4 py-3 rounded-xl shadow-lg text-xs font-bold text-white bg-emerald-600"></div>
+
+      <!-- TAB 1: OVERVIEW -->
+      <section id="tab-overview" class="tab-panel space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900">Platform Overview</h1>
+            <p class="text-xs text-slate-500">Real-time lending volume, product catalog, and operator performance.</p>
+          </div>
+          <button onclick="adminApp.loadOverview()" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold hover:bg-slate-100 cursor-pointer">
+            <i class="fa-solid fa-rotate mr-1"></i> Refresh
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <span class="text-[11px] font-bold uppercase text-slate-400">Total Applications</span>
+            <p id="kpiTotalApps" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+            <p id="kpiAppBreakdown" class="text-[11px] text-slate-500 mt-1">--</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <span class="text-[11px] font-bold uppercase text-slate-400">Disbursed Volume</span>
+            <p id="kpiDisbursedVol" class="text-2xl font-extrabold text-emerald-600 mt-1 font-mono">₹0</p>
+            <p id="kpiDisbursedCount" class="text-[11px] text-slate-500 mt-1">--</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <span class="text-[11px] font-bold uppercase text-slate-400">Active Operators</span>
+            <p id="kpiOperators" class="text-2xl font-extrabold text-blue-600 mt-1">0</p>
+            <p id="kpiCustomers" class="text-[11px] text-slate-500 mt-1">--</p>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4">
+            <span class="text-[11px] font-bold uppercase text-slate-400">Loan Products</span>
+            <p id="kpiProducts" class="text-2xl font-extrabold text-indigo-600 mt-1">0</p>
+            <p id="kpiProductsActive" class="text-[11px] text-slate-500 mt-1">--</p>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+            <h2 class="text-sm font-extrabold text-slate-900">Operator Performance &amp; Workload</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                <tr>
+                  <th class="px-5 py-3">Operator</th>
+                  <th class="px-5 py-3">Assigned</th>
+                  <th class="px-5 py-3">Active Queue</th>
+                  <th class="px-5 py-3">Approved / Disbursed</th>
+                  <th class="px-5 py-3">Rejected</th>
+                  <th class="px-5 py-3">Disbursed Volume</th>
+                </tr>
+              </thead>
+              <tbody id="overviewOperatorsBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: LOAN PRODUCTS -->
+      <section id="tab-loans" class="tab-panel hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900">Loan Products</h1>
+            <p class="text-xs text-slate-500">Create, edit, or toggle loan products available to borrowers.</p>
+          </div>
+          <button onclick="adminApp.openLoanModal()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-plus mr-1.5"></i> Create Loan Product
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                <tr>
+                  <th class="px-5 py-3">Product</th>
+                  <th class="px-5 py-3">Category</th>
+                  <th class="px-5 py-3">Amount Range</th>
+                  <th class="px-5 py-3">Interest &amp; Tenure</th>
+                  <th class="px-5 py-3">Apps</th>
+                  <th class="px-5 py-3">Status</th>
+                  <th class="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="loansTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: OPERATORS & CATEGORIES -->
+      <section id="tab-operators" class="tab-panel hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900">Operators &amp; Category Assignment</h1>
+            <p class="text-xs text-slate-500">Create underwriter accounts and assign loan categories for auto-routing.</p>
+          </div>
+          <button onclick="adminApp.openCreateOperatorModal()" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold cursor-pointer">
+            <i class="fa-solid fa-user-plus mr-1.5"></i> Create Operator
+          </button>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                <tr>
+                  <th class="px-5 py-3">Operator</th>
+                  <th class="px-5 py-3">Phone</th>
+                  <th class="px-5 py-3">Assigned Categories</th>
+                  <th class="px-5 py-3">Workload</th>
+                  <th class="px-5 py-3 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="operatorsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: APPLICATIONS & OPERATOR AUDIT -->
+      <section id="tab-applications" class="tab-panel hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 class="text-xl font-extrabold text-slate-900">Applications &amp; Operator Audit</h1>
+            <p class="text-xs text-slate-500">Inspect every loan application, AI fraud audit, and operator decision trail.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input id="appSearchInput" type="text" placeholder="Search ref, applicant..." class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-blue-500" />
+            <select id="appStatusFilter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none">
+              <option value="all">All Statuses</option>
+              <option value="pending">Pending / In Review</option>
+              <option value="sanctioned">Sanctioned</option>
+              <option value="disbursed">Disbursed</option>
+              <option value="rejected">Rejected</option>
+              <option value="closed">Closed</option>
+            </select>
+            <select id="appOperatorFilter" class="px-3 py-2 rounded-xl border border-slate-200 bg-white text-xs outline-none">
+              <option value="all">All Operators</option>
+            </select>
+            <button onclick="adminApp.loadApplications()" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer">Filter</button>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                <tr>
+                  <th class="px-5 py-3">Ref &amp; Product</th>
+                  <th class="px-5 py-3">Applicant</th>
+                  <th class="px-5 py-3">Amount</th>
+                  <th class="px-5 py-3">Assigned Operator</th>
+                  <th class="px-5 py-3">AI Audit</th>
+                  <th class="px-5 py-3">Status</th>
+                  <th class="px-5 py-3 text-right">Audit</th>
+                </tr>
+              </thead>
+              <tbody id="applicationsTableBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL: CREATE / EDIT LOAN PRODUCT -->
+  <div id="loanModal" class="fixed inset-0 z-[220] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+        <h3 id="loanModalTitle" class="text-sm font-bold">Create Loan Product</h3>
+        <button onclick="adminApp.closeModal('loanModal')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="loanForm" class="p-6 space-y-3 overflow-y-auto flex-1 text-xs">
+        <input type="hidden" id="lf_id" />
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Loan Name *</label>
+            <input id="lf_name" required class="w-full px-3 py-2 rounded-xl border border-slate-200" placeholder="e.g. EV Green Loan" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Category *</label>
+            <input id="lf_category" required class="w-full px-3 py-2 rounded-xl border border-slate-200 uppercase" placeholder="e.g. VEHICLE" />
+          </div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Short Description *</label>
+          <input id="lf_desc" required class="w-full px-3 py-2 rounded-xl border border-slate-200" placeholder="Low-interest financing for electric vehicles" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Min Amount (₹) *</label>
+            <input id="lf_min_amt" type="number" required value="50000" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Max Amount (₹) *</label>
+            <input id="lf_max_amt" type="number" required value="2500000" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Min Interest (% p.a.) *</label>
+            <input id="lf_min_rate" type="number" step="0.01" required value="8.99" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Max Interest (% p.a.)</label>
+            <input id="lf_max_rate" type="number" step="0.01" value="13.50" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Min Tenure (Months) *</label>
+            <input id="lf_min_ten" type="number" required value="12" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Max Tenure (Months) *</label>
+            <input id="lf_max_ten" type="number" required value="60" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Badge (Optional)</label>
+            <input id="lf_badge" class="w-full px-3 py-2 rounded-xl border border-slate-200" placeholder="e.g. Popular" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Processing Fee (%)</label>
+            <input id="lf_fee" type="number" step="0.01" value="1.00" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+            <label class="font-bold text-slate-700 block">Card Image (Upload)</label>
+            <input id="lf_image_file" type="file" accept="image/*" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-bold cursor-pointer" />
+            <img id="lf_image_preview" class="hidden w-full h-24 object-cover rounded-lg border border-slate-200" alt="Card preview" />
+          </div>
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 space-y-2">
+            <label class="font-bold text-slate-700 block">Banner Image (Upload)</label>
+            <input id="lf_banner_file" type="file" accept="image/*" class="w-full text-[11px] text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 file:font-bold cursor-pointer" />
+            <img id="lf_banner_preview" class="hidden w-full h-24 object-cover rounded-lg border border-slate-200" alt="Banner preview" />
+          </div>
+        </div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="adminApp.closeModal('loanModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">Save Loan Product</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE OPERATOR -->
+  <div id="createOperatorModal" class="fixed inset-0 z-[220] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+        <h3 class="text-sm font-bold">Create Operator Account</h3>
+        <button onclick="adminApp.closeModal('createOperatorModal')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="createOperatorForm" class="p-6 space-y-3 overflow-y-auto flex-1 text-xs">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">First Name *</label>
+            <input id="op_fname" required class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Last Name *</label>
+            <input id="op_lname" required class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1">Email *</label>
+          <input id="op_email" type="email" required placeholder="name.operator@fincentrix.com" class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Phone *</label>
+            <input id="op_phone" required class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+          <div>
+            <label class="font-bold text-slate-700 block mb-1">Password *</label>
+            <input id="op_password" type="password" required class="w-full px-3 py-2 rounded-xl border border-slate-200" />
+          </div>
+        </div>
+        <div>
+          <label class="font-bold text-slate-700 block mb-1.5">Assign Categories</label>
+          <div id="createOpCategoriesBox" class="grid grid-cols-2 gap-2"></div>
+        </div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="adminApp.closeModal('createOperatorModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">Create Operator</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: ASSIGN CATEGORIES -->
+  <div id="assignCatModal" class="fixed inset-0 z-[220] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+        <h3 id="assignCatTitle" class="text-sm font-bold">Assign Categories</h3>
+        <button onclick="adminApp.closeModal('assignCatModal')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <form id="assignCatForm" class="p-6 space-y-4 overflow-y-auto flex-1 text-xs">
+        <input type="hidden" id="ac_operator_id" />
+        <div id="assignCatBox" class="grid grid-cols-2 gap-2"></div>
+        <div class="pt-3 flex justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="adminApp.closeModal('assignCatModal')" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 font-bold cursor-pointer">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-blue-600 text-white font-bold cursor-pointer">Save Categories</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: APPLICATION & OPERATOR AUDIT DOSSIER -->
+  <div id="auditModal" class="fixed inset-0 z-[230] hidden bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+      <div class="px-6 py-4 bg-slate-950 text-white flex items-center justify-between shrink-0">
+        <div>
+          <h3 id="auditModalTitle" class="text-sm font-bold">Application Audit</h3>
+          <p id="auditModalSub" class="text-[11px] text-slate-400 font-mono">--</p>
+        </div>
+        <button onclick="adminApp.closeModal('auditModal')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+      </div>
+      <div id="auditModalBody" class="p-6 space-y-4 overflow-y-auto flex-1 text-xs"></div>
+    </div>
+  </div>
+
+  <script src="admin.js"></script>
+</body>
+</html>

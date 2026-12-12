@@ -22,6 +22,7 @@
         const path = window.location.pathname.toLowerCase();
         if (path.includes("loans.html") || path.includes("loan.html")) return "loans";
         if (path.includes("applications.html") || path.includes("application.html")) return "applications";
+        if (path.includes("payments.html")) return "payments";
         if (path.includes("profile.html")) return "profile";
         if (path.includes("settings.html")) return "settings";
         return "dashboard";
@@ -45,10 +46,11 @@
         const isDash = activeTab === "dashboard";
         const isLoans = activeTab === "loans";
         const isApps = activeTab === "applications";
+        const isPayments = activeTab === "payments";
         const isProfile = activeTab === "profile";
         const isSettings = activeTab === "settings";
-        const sidebarDesktopClass = isApps ? "lg:translate-x-0" : "sm:translate-x-0";
-        const sidebarCloseClass = isApps ? "lg:hidden" : "sm:hidden";
+        const sidebarDesktopClass = (isApps || isPayments) ? "lg:translate-x-0" : "sm:translate-x-0";
+        const sidebarCloseClass = (isApps || isPayments) ? "lg:hidden" : "sm:hidden";
 
         const baseLinkClass = "nav-link relative flex h-[48px] items-center gap-[14px] rounded-xl px-[14px] text-[13px] font-medium transition-all duration-300 border group";
         const activeLinkClass = "active text-white border-primary/40";
@@ -103,6 +105,11 @@
                         <span id="sidebarApplicationsBadge" class="nav-count ml-auto rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 text-[10px] font-bold ${appsCount > 0 ? '' : 'hidden'}">
                             ${appsCount > 0 ? String(appsCount).padStart(2, '0') : '0'}
                         </span>
+                    </a>
+
+                    <a href="payments.html" class="${baseLinkClass} ${isPayments ? activeLinkClass : inactiveLinkClass}" data-page="payments">
+                        <i class="fa-solid fa-receipt text-base w-[20px] text-center ${isPayments ? 'text-primary-light' : ''}"></i>
+                        <span>Payments</span>
                     </a>
 
                     <a href="profile.html" class="${baseLinkClass} ${isProfile ? activeLinkClass : inactiveLinkClass}" data-page="profile">

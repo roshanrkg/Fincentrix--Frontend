@@ -3,6 +3,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     "use strict";
 
     const API_BASE_URL = "http://localhost:3000/api";
+    const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, "");
+    function resolveAssetUrl(url) {
+        if (!url) return "";
+        if (/^https?:\/\//i.test(url)) return url;
+        return `${BACKEND_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+    }
 
     // =============================================
     // 01. AUTHENTICATION & ROUTE GUARD
@@ -70,6 +76,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const eligibleLoanAmount = document.getElementById("eligibleLoanAmount");
     const eligibilityActionButton = document.getElementById("eligibilityActionButton");
     const payNowBtn = document.getElementById("payNowBtn");
+    const viewScheduleBtn = document.getElementById("viewScheduleBtn");
     const activeFacilityEmiGrid = document.getElementById("activeFacilityEmiGrid");
     const eligibilityStandardAmount = document.getElementById("eligibilityStandardAmount");
 
@@ -262,40 +269,114 @@ document.addEventListener("DOMContentLoaded", async () => {
                     if (emiDateEl) emiDateEl.textContent = nextEmiDateStr;
                 }
 
-                // Show static Pay EMI Now button
+                // Wire live Go Ledger schedule + Pay EMI Now + View Schedule buttons
+                let livePayPayload = {
+                    applicationId: pendingApp.id,
+                    ref: pendingApp.application_ref,
+                    loanName: pendingApp.loan_name,
+                    amount: emiFormatted,
+                    dueDate: nextEmiDateStr,
+                    installmentNo: 1,
+                    totalInstallments: displayTenure,
+                    principalComponent: "--",
+                    interestComponent: "--",
+                    lateFee: "0.00",
+                    status: "PENDING"
+                };
+
                 if (payNowBtn) {
                     payNowBtn.classList.remove("hidden");
                     payNowBtn.onclick = (e) => {
                         e.preventDefault();
-                        openPayNowModal({
-                            ref: pendingApp.application_ref,
-                            loanName: pendingApp.loan_name,
-                            amount: emiFormatted,
-                            dueDate: nextEmiDateStr
-                        });
+                        openPayNowModal(livePayPayload);
                     };
                 }
+
+                if (viewScheduleBtn) {
+                    viewScheduleBtn.classList.remove("hidden");
+                    viewScheduleBtn.onclick = (e) => {
+                        e.preventDefault();
+                        openScheduleModal(pendingApp.id, pendingApp.application_ref, pendingApp.loan_name);
+                    };
+                }
+
+                // Hydrate exact EMI details asynchronously from Go Ledger
+                hydrateActiveLoanFromLedger(pendingApp.id, (schedData) => {
+                    const sum = schedData.summary;
+                    const next = sum?.next_due_emi;
+                    const tenureSubtextEl = document.getElementById("activeLoanTenureSubtext");
+                    const emiAmtEl = document.getElementById("activeNextEmiAmount");
+                    const emiDateEl = document.getElementById("activeNextEmiDate");
+
+                    if (sum && tenureSubtextEl) {
+                        const outFormatted = formatINRDecimal(sum.outstanding_principal);
+                        tenureSubtextEl.innerHTML = `${sum.paid_installments}/${sum.total_installments} EMIs Paid • Outstanding: <strong class="text-white font-mono">${outFormatted}</strong>`;
+                    }
+
+                    if (next) {
+                        const exactTotal = formatINRDecimal(next.total_due || next.emi_amount);
+                        const exactDueStr = formatISODate(next.due_date);
+                        if (emiAmtEl) emiAmtEl.textContent = exactTotal;
+                        if (emiDateEl) emiDateEl.textContent = `EMI #${next.installment_no} • Due ${exactDueStr}`;
+
+                        livePayPayload = {
+                            applicationId: pendingApp.id,
+                            ref: pendingApp.application_ref,
+                            loanName: pendingApp.loan_name,
+                            amount: exactTotal,
+                            dueDate: exactDueStr,
+                            installmentNo: next.installment_no,
+                            totalInstallments: sum.total_installments,
+                            principalComponent: formatINRDecimal(next.principal_component),
+                            interestComponent: formatINRDecimal(next.interest_component),
+                            lateFee: formatINRDecimal(next.late_fee || "0.00"),
+                            status: next.status
+                        };
+                    } else if (sum?.is_closed) {
+                        if (emiAmtEl) emiAmtEl.textContent = "₹0.00";
+                        if (emiDateEl) emiDateEl.textContent = "All EMIs Paid (Closed)";
+                        if (payNowBtn) payNowBtn.classList.add("hidden");
+                    }
+                });
             } else {
                 if (activeFacilityEmiGrid) activeFacilityEmiGrid.classList.add("hidden");
                 if (eligibilityStandardAmount) eligibilityStandardAmount.classList.remove("hidden");
                 if (payNowBtn) payNowBtn.classList.add("hidden");
+                if (viewScheduleBtn) viewScheduleBtn.classList.add("hidden");
 
-                const statusLabel = pendingApp.status === "rejected"
-                    ? "Action Required"
-                    : "Under Review";
+                const isRejected = pendingApp.status === "rejected";
 
-                eligibilityBadge.innerHTML = `<i class="fa-solid fa-clock-rotate-left mr-1"></i> APPLICATION IN REVIEW`;
-                eligibilityBadge.className = "welcome-tag inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/20 px-3.5 py-1.5 text-[8px] sm:text-[9px] font-extrabold tracking-[1.2px] text-amber-200 backdrop-blur-sm";
+                if (isRejected) {
+                    eligibilityBadge.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i> APPLICATION REJECTED`;
+                    eligibilityBadge.className = "welcome-tag inline-flex items-center gap-1.5 rounded-full border border-red-400/40 bg-red-500/20 px-3.5 py-1.5 text-[8px] sm:text-[9px] font-extrabold tracking-[1.2px] text-red-200 backdrop-blur-sm";
 
-                eligibilityHeading.innerHTML = `
-                    Application in Progress, ${userFirstName}!
-                    <br>
-                    <span class="text-amber-300 font-extrabold text-xl sm:text-[26px]">${pendingApp.loan_name}</span>
-                `;
+                    eligibilityHeading.innerHTML = `
+                        Application Rejected, ${userFirstName}
+                        <br>
+                        <span class="text-red-300 font-extrabold text-xl sm:text-[26px]">${pendingApp.loan_name}</span>
+                    `;
 
-                eligibilityDescription.innerHTML = `
-                    Your application (<strong class="font-mono text-white tracking-wide">${pendingApp.application_ref}</strong>) submitted on ${appDate} is currently being processed by our underwriting team.
-                `;
+                    const rejectReason = pendingApp.operator_remarks
+                        ? `Reason: ${pendingApp.operator_remarks}`
+                        : "Your application did not meet the eligibility criteria for this product.";
+
+                    eligibilityDescription.innerHTML = `
+                        Your application (<strong class="font-mono text-white tracking-wide">${pendingApp.application_ref}</strong>) submitted on ${appDate} was not approved. ${rejectReason}
+                    `;
+                } else {
+                    eligibilityBadge.innerHTML = `<i class="fa-solid fa-clock-rotate-left mr-1"></i> APPLICATION IN REVIEW`;
+                    eligibilityBadge.className = "welcome-tag inline-flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-amber-400/20 px-3.5 py-1.5 text-[8px] sm:text-[9px] font-extrabold tracking-[1.2px] text-amber-200 backdrop-blur-sm";
+
+                    eligibilityHeading.innerHTML = `
+                        Application in Progress, ${userFirstName}!
+                        <br>
+                        <span class="text-amber-300 font-extrabold text-xl sm:text-[26px]">${pendingApp.loan_name}</span>
+                    `;
+
+                    eligibilityDescription.innerHTML = `
+                        Your application (<strong class="font-mono text-white tracking-wide">${pendingApp.application_ref}</strong>) submitted on ${appDate} is currently being processed by our underwriting team.
+                    `;
+                }
 
                 const amountLabel = eligibilityAmountBox.querySelector("p");
                 if (amountLabel) {
@@ -306,10 +387,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 const subtext = eligibilityAmountBox.querySelectorAll("p")[1];
                 if (subtext) {
-                    const statusBadgeText = pendingApp.status === "rejected"
-                        ? "Rejected"
-                        : "Under Review";
-                    const statusColor = "text-amber-200";
+                    const statusBadgeText = isRejected ? "Rejected" : "Under Review";
+                    const statusColor = isRejected ? "text-red-300" : "text-amber-200";
                     subtext.innerHTML = `Tenure: <strong>${displayTenure} Months</strong> • Status: <span class="${statusColor} font-semibold">${statusBadgeText}</span>`;
                 }
             }
@@ -506,7 +585,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return `
                     <article class="loan-product-card group" data-loan-card="${product.slug}">
                         <div class="loan-card-visual relative w-full h-[85px] sm:h-[100px] shrink-0 overflow-hidden rounded-[11px] bg-[var(--accent-soft)]">
-                            <img src="${product.image_url}"
+                            <img src="${resolveAssetUrl(product.image_url)}"
                                 alt="${product.name}"
                                 class="h-full w-full object-cover transition-transform duration-700"
                                 loading="lazy">
@@ -731,25 +810,104 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // =============================================
-    // 08.5 PAY EMI MODAL HANDLERS (STATIC DEMO)
+    // 08.5 LIVE RAZORPAY PAY EMI MODAL & GO LEDGER
     // =============================================
     const payNowModal = document.getElementById("payNowModal");
     const closePayModalBtn = document.getElementById("closePayModalBtn");
     const payModalCloseBtn = document.getElementById("payModalCloseBtn");
     const payModalConfirmBtn = document.getElementById("payModalConfirmBtn");
+    const payReceiptDoneBtn = document.getElementById("payReceiptDoneBtn");
+    const payModalFormContainer = document.getElementById("payModalFormContainer");
+    const payModalReceiptBox = document.getElementById("payModalReceiptBox");
+    const payModalStatusBox = document.getElementById("payModalStatusBox");
+
+    let activePayContext = null;
+
+    function formatINRDecimal(val) {
+        const num = Number(val || 0);
+        if (!Number.isFinite(num)) return "₹0.00";
+        return `₹${num.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function formatISODate(iso) {
+        if (!iso) return "--";
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return iso;
+        return d.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
+    }
+
+    async function hydrateActiveLoanFromLedger(applicationId, onLoaded) {
+        try {
+            const res = await fetch(`${API_BASE_URL}/loans/applications/${applicationId}/schedule`, {
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (!res.ok) return;
+            const json = await res.json();
+            if (json.success && json.data && typeof onLoaded === "function") {
+                onLoaded(json.data);
+            }
+        } catch (err) {
+            console.warn("[Ledger] Could not hydrate live schedule:", err.message);
+        }
+    }
+
+    function showPayModalStatus(msg, isError = false) {
+        if (!payModalStatusBox) return;
+        payModalStatusBox.classList.remove("hidden", "bg-rose-50", "border-rose-200", "text-rose-800", "bg-blue-50", "border-blue-200", "text-blue-800", "border");
+        payModalStatusBox.classList.add("border");
+        if (isError) {
+            payModalStatusBox.classList.add("bg-rose-50", "border-rose-200", "text-rose-800");
+        } else {
+            payModalStatusBox.classList.add("bg-blue-50", "border-blue-200", "text-blue-800");
+        }
+        payModalStatusBox.textContent = msg;
+    }
 
     function openPayNowModal(data) {
         if (!payNowModal) return;
+        activePayContext = data;
 
         const refEl = document.getElementById("payModalRef");
         const nameEl = document.getElementById("payModalLoanName");
         const amountEl = document.getElementById("payModalAmount");
         const dueDateEl = document.getElementById("payModalDueDate");
+        const instLabelEl = document.getElementById("payModalInstallmentLabel");
+        const statusBadgeEl = document.getElementById("payModalStatusBadge");
+        const prinEl = document.getElementById("payModalPrincipal");
+        const intEl = document.getElementById("payModalInterest");
+        const lateEl = document.getElementById("payModalLateFee");
 
         if (refEl) refEl.textContent = `Ref: ${data.ref}`;
         if (nameEl) nameEl.textContent = data.loanName;
         if (amountEl) amountEl.textContent = data.amount;
         if (dueDateEl) dueDateEl.textContent = data.dueDate;
+        if (instLabelEl) {
+            instLabelEl.textContent = data.installmentNo
+                ? `Installment #${data.installmentNo} of ${data.totalInstallments || "--"}`
+                : "Next Installment Due";
+        }
+        if (prinEl) prinEl.textContent = data.principalComponent || "--";
+        if (intEl) intEl.textContent = data.interestComponent || "--";
+        if (lateEl) lateEl.textContent = data.lateFee || "₹0.00";
+
+        if (statusBadgeEl) {
+            if (data.status === "OVERDUE") {
+                statusBadgeEl.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-300 flex items-center gap-1";
+                statusBadgeEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-[9px]"></i><span>Overdue</span>`;
+            } else {
+                statusBadgeEl.className = "px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1";
+                statusBadgeEl.innerHTML = `<i class="fa-regular fa-clock text-[9px]"></i><span>Due Soon</span>`;
+            }
+        }
+
+        // Reset modal views
+        if (payModalFormContainer) payModalFormContainer.classList.remove("hidden");
+        if (payModalReceiptBox) payModalReceiptBox.classList.add("hidden");
+        if (payModalStatusBox) payModalStatusBox.classList.add("hidden");
+        if (payModalConfirmBtn) {
+            payModalConfirmBtn.disabled = false;
+            payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-lock text-[10px]"></i><span>Pay Now via Razorpay</span>`;
+        }
 
         payNowModal.classList.remove("opacity-0", "invisible");
         payNowModal.querySelector("div").classList.remove("scale-95");
@@ -767,17 +925,285 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (closePayModalBtn) closePayModalBtn.addEventListener("click", closePayNowModal);
     if (payModalCloseBtn) payModalCloseBtn.addEventListener("click", closePayNowModal);
+    if (payReceiptDoneBtn) {
+        payReceiptDoneBtn.addEventListener("click", () => {
+            closePayNowModal();
+            window.location.reload();
+        });
+    }
 
     if (payModalConfirmBtn) {
-        payModalConfirmBtn.addEventListener("click", function () {
-            alert("Payment Simulation: Live UPI / NACH auto-debit will be activated upon live gateway onboarding. No debit was made.");
-            closePayNowModal();
+        payModalConfirmBtn.addEventListener("click", async function () {
+            if (!activePayContext || !activePayContext.applicationId) return;
+
+            if (typeof window.Razorpay === "undefined") {
+                showPayModalStatus("Razorpay Checkout script failed to load. Please check internet connection and refresh.", true);
+                return;
+            }
+
+            const selectedMethod = document.querySelector("input[name='payment_method']:checked")?.value || "RAZORPAY";
+            payModalConfirmBtn.disabled = true;
+            payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>Creating Razorpay Order...</span>`;
+            if (payModalStatusBox) payModalStatusBox.classList.add("hidden");
+
+            try {
+                // Step 1: Create live Razorpay Order on backend
+                const orderRes = await fetch(`${API_BASE_URL}/loans/applications/${activePayContext.applicationId}/create-emi-order`, {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "Authorization": `Bearer ${token}`
+                    },
+                    body: JSON.stringify({
+                        installment_no: activePayContext.installmentNo || 0
+                    })
+                });
+
+                const orderJson = await orderRes.json();
+                if (!orderRes.ok || !orderJson.success) {
+                    throw new Error(orderJson.message || "Failed to create Razorpay payment order.");
+                }
+
+                const ord = orderJson.data;
+
+                // Step 2: Launch Razorpay Checkout Popup
+                const rzp = new window.Razorpay({
+                    key: ord.key_id,
+                    amount: ord.amount_paise,
+                    currency: ord.currency || "INR",
+                    name: "Fincentrix Digital Bank",
+                    description: `${ord.loan_name} — EMI #${ord.installment_no} (${ord.application_ref})`,
+                    order_id: ord.order_id,
+                    prefill: ord.prefill || {},
+                    theme: { color: "#315cff" },
+                    modal: {
+                        ondismiss: function () {
+                            payModalConfirmBtn.disabled = false;
+                            payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-lock text-[10px]"></i><span>Pay Now via Razorpay</span>`;
+                            showPayModalStatus("Payment popup was closed before completion.", false);
+                        }
+                    },
+                    handler: async function (rzpResponse) {
+                        payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin text-xs"></i><span>Verifying &amp; Posting to Ledger...</span>`;
+                        try {
+                            // Step 3: Verify HMAC signature & post to Go Double-Entry Ledger
+                            const verifyRes = await fetch(`${API_BASE_URL}/loans/applications/${activePayContext.applicationId}/verify-emi-payment`, {
+                                method: "POST",
+                                headers: {
+                                    "Content-Type": "application/json",
+                                    "Authorization": `Bearer ${token}`
+                                },
+                                body: JSON.stringify({
+                                    razorpay_order_id: rzpResponse.razorpay_order_id,
+                                    razorpay_payment_id: rzpResponse.razorpay_payment_id,
+                                    razorpay_signature: rzpResponse.razorpay_signature,
+                                    payment_method: selectedMethod
+                                })
+                            });
+
+                            const verifyJson = await verifyRes.json();
+                            if (!verifyRes.ok || !verifyJson.success) {
+                                throw new Error(verifyJson.message || "Payment verification failed.");
+                            }
+
+                            const rec = verifyJson.data;
+                            if (payModalFormContainer) payModalFormContainer.classList.add("hidden");
+                            if (payModalReceiptBox) payModalReceiptBox.classList.remove("hidden");
+
+                            const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+                            setTxt("receiptSubtext", verifyJson.message || "Recorded in Fincentrix Double-Entry Ledger");
+                            setTxt("receiptLedgerRef", rec.transaction_ref || "--");
+                            setTxt("receiptRzpId", rec.razorpay_payment_id || "--");
+                            setTxt("receiptSplit", `${formatINRDecimal(rec.principal_paid)} / ${formatINRDecimal(rec.interest_paid)}`);
+                            setTxt("receiptOutstanding", formatINRDecimal(rec.outstanding_principal));
+                            setTxt("receiptRemaining", rec.loan_closed ? "0 (Loan Closed!)" : `${rec.remaining_emis} EMIs`);
+                        } catch (verifyErr) {
+                            payModalConfirmBtn.disabled = false;
+                            payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-lock text-[10px]"></i><span>Pay Now via Razorpay</span>`;
+                            showPayModalStatus(verifyErr.message || "Could not verify payment.", true);
+                        }
+                    }
+                });
+
+                rzp.on("payment.failed", function (failResp) {
+                    payModalConfirmBtn.disabled = false;
+                    payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-lock text-[10px]"></i><span>Pay Now via Razorpay</span>`;
+                    showPayModalStatus(`Payment failed: ${failResp?.error?.description || "Please try again."}`, true);
+                });
+
+                rzp.open();
+            } catch (err) {
+                console.error("EMI payment error:", err);
+                payModalConfirmBtn.disabled = false;
+                payModalConfirmBtn.innerHTML = `<i class="fa-solid fa-lock text-[10px]"></i><span>Pay Now via Razorpay</span>`;
+                showPayModalStatus(err.message || "Failed to initiate payment.", true);
+            }
         });
     }
 
     if (payNowModal) {
         payNowModal.addEventListener("click", function (e) {
             if (e.target === payNowModal) closePayNowModal();
+        });
+    }
+
+    // =============================================
+    // 08.6 EMI SCHEDULE & DOUBLE-ENTRY LEDGER MODAL
+    // =============================================
+    const scheduleModal = document.getElementById("scheduleModal");
+    const closeScheduleModalBtn = document.getElementById("closeScheduleModalBtn");
+    const tabScheduleBtn = document.getElementById("tabScheduleBtn");
+    const tabLedgerBtn = document.getElementById("tabLedgerBtn");
+    const scheduleTabPanel = document.getElementById("scheduleTabPanel");
+    const ledgerTabPanel = document.getElementById("ledgerTabPanel");
+
+    function switchScheduleTab(tab) {
+        if (tab === "ledger") {
+            tabScheduleBtn?.classList.remove("border-primary", "text-primary");
+            tabScheduleBtn?.classList.add("border-transparent", "text-slate-500");
+            tabLedgerBtn?.classList.add("border-primary", "text-primary");
+            tabLedgerBtn?.classList.remove("border-transparent", "text-slate-500");
+            scheduleTabPanel?.classList.add("hidden");
+            ledgerTabPanel?.classList.remove("hidden");
+        } else {
+            tabLedgerBtn?.classList.remove("border-primary", "text-primary");
+            tabLedgerBtn?.classList.add("border-transparent", "text-slate-500");
+            tabScheduleBtn?.classList.add("border-primary", "text-primary");
+            tabScheduleBtn?.classList.remove("border-transparent", "text-slate-500");
+            ledgerTabPanel?.classList.add("hidden");
+            scheduleTabPanel?.classList.remove("hidden");
+        }
+    }
+
+    if (tabScheduleBtn) tabScheduleBtn.addEventListener("click", () => switchScheduleTab("schedule"));
+    if (tabLedgerBtn) tabLedgerBtn.addEventListener("click", () => switchScheduleTab("ledger"));
+
+    async function openScheduleModal(applicationId, applicationRef, loanName) {
+        if (!scheduleModal) return;
+
+        switchScheduleTab("schedule");
+        const titleEl = document.getElementById("scheduleModalTitle");
+        const subEl = document.getElementById("scheduleModalSubtitle");
+        const tbody = document.getElementById("scheduleTableBody");
+        const ledgerList = document.getElementById("ledgerTransactionsList");
+
+        if (titleEl) titleEl.textContent = `${loanName} — Repayment Schedule & Ledger`;
+        if (subEl) subEl.textContent = `Ref: ${applicationRef} • Go Double-Entry Ledger Engine`;
+        if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="py-8 text-center text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Loading schedule from Go Ledger...</td></tr>`;
+        if (ledgerList) ledgerList.innerHTML = `<p class="text-xs text-slate-400 text-center py-8"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Loading double-entry journal...</p>`;
+
+        scheduleModal.classList.remove("opacity-0", "invisible");
+        scheduleModal.querySelector("div").classList.remove("scale-95");
+        scheduleModal.querySelector("div").classList.add("scale-100");
+        document.body.classList.add("overflow-hidden");
+
+        try {
+            const [schedRes, ledRes] = await Promise.all([
+                fetch(`${API_BASE_URL}/loans/applications/${applicationId}/schedule`, {
+                    headers: { "Authorization": `Bearer ${token}` }
+                }),
+                fetch(`${API_BASE_URL}/loans/applications/${applicationId}/ledger`, {
+                    headers: { "Authorization": `Bearer ${token}` }
+                })
+            ]);
+
+            if (schedRes.ok) {
+                const schedJson = await schedRes.json();
+                const d = schedJson.data;
+                const sum = d?.summary;
+                const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+                if (sum) {
+                    setTxt("schedPaidCount", `${sum.paid_installments} / ${sum.total_installments}`);
+                    setTxt("schedOutstanding", formatINRDecimal(sum.outstanding_principal));
+                    setTxt("schedPaidPrincipal", formatINRDecimal(sum.paid_principal));
+                    setTxt("schedInterestPaid", formatINRDecimal(sum.total_interest_paid));
+                }
+
+                const rows = d?.installments || [];
+                if (tbody) {
+                    tbody.innerHTML = rows.map((row) => {
+                        let badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-600">PENDING</span>`;
+                        if (row.status === "PAID") {
+                            badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700"><i class="fa-solid fa-check mr-1"></i>PAID</span>`;
+                        } else if (row.status === "OVERDUE") {
+                            badge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700">OVERDUE</span>`;
+                        }
+                        const isNext = sum?.next_due_emi?.installment_no === row.installment_no;
+                        return `
+                            <tr class="${isNext ? 'bg-blue-50/60 font-semibold' : 'hover:bg-slate-50'}">
+                                <td class="py-2.5 px-3 font-mono font-bold text-navy">#${row.installment_no}</td>
+                                <td class="py-2.5 px-3 font-mono">${formatISODate(row.due_date)}</td>
+                                <td class="py-2.5 px-3 text-right font-mono">${formatINRDecimal(row.principal_component)}</td>
+                                <td class="py-2.5 px-3 text-right font-mono">${formatINRDecimal(row.interest_component)}</td>
+                                <td class="py-2.5 px-3 text-right font-mono font-bold text-navy">${formatINRDecimal(row.total_due || row.emi_amount)}</td>
+                                <td class="py-2.5 px-3 text-right font-mono text-slate-500">${formatINRDecimal(row.closing_balance)}</td>
+                                <td class="py-2.5 px-3 text-center">${badge}</td>
+                            </tr>
+                        `;
+                    }).join("");
+                }
+            }
+
+            if (ledRes.ok && ledgerList) {
+                const ledJson = await ledRes.json();
+                const txns = ledJson.data?.transactions || [];
+                if (txns.length === 0) {
+                    ledgerList.innerHTML = `<p class="text-xs text-slate-400 text-center py-6">No ledger entries recorded yet.</p>`;
+                } else {
+                    ledgerList.innerHTML = txns.map((t) => {
+                        const isPayment = t.transaction_type === "EMI_PAYMENT";
+                        const typeBadge = isPayment
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-blue-100 text-blue-800";
+                        const entriesHtml = (t.entries || []).map((e) => {
+                            const isDebit = e.entry_type === "DEBIT";
+                            return `
+                                <div class="flex items-center justify-between text-[11px] py-1 border-t border-slate-100">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-1.5 py-0.5 rounded text-[9px] font-bold ${isDebit ? 'bg-amber-100 text-amber-800' : 'bg-indigo-100 text-indigo-800'}">${e.entry_type}</span>
+                                        <span class="font-medium text-slate-700">${e.account_name}</span>
+                                        <span class="text-[10px] font-mono text-slate-400">(${e.account_code})</span>
+                                    </div>
+                                    <span class="font-mono font-bold text-navy">${formatINRDecimal(e.amount)}</span>
+                                </div>
+                            `;
+                        }).join("");
+
+                        return `
+                            <div class="p-4 rounded-xl border border-slate-200 bg-white shadow-xs">
+                                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                                    <div class="flex items-center gap-2">
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${typeBadge}">${t.transaction_type}</span>
+                                        <span class="text-xs font-mono font-bold text-navy">${t.transaction_ref}</span>
+                                    </div>
+                                    <span class="text-xs font-mono font-extrabold text-navy">${formatINRDecimal(t.total_amount)}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mb-2">${t.description}</p>
+                                <div class="mt-1">${entriesHtml}</div>
+                            </div>
+                        `;
+                    }).join("");
+                }
+            }
+        } catch (err) {
+            console.error("Failed to load schedule/ledger modal:", err);
+            if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-rose-500">Failed to load schedule. Please ensure Go Ledger service is running.</td></tr>`;
+        }
+    }
+
+    function closeScheduleModal() {
+        if (!scheduleModal) return;
+        scheduleModal.classList.add("opacity-0", "invisible");
+        scheduleModal.querySelector("div").classList.remove("scale-100");
+        scheduleModal.querySelector("div").classList.add("scale-95");
+        document.body.classList.remove("overflow-hidden");
+    }
+
+    if (closeScheduleModalBtn) closeScheduleModalBtn.addEventListener("click", closeScheduleModal);
+    if (scheduleModal) {
+        scheduleModal.addEventListener("click", function (e) {
+            if (e.target === scheduleModal) closeScheduleModal();
         });
     }
 
@@ -788,6 +1214,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             if (payNowModal && !payNowModal.classList.contains("invisible")) {
                 closePayNowModal();
+            }
+            if (scheduleModal && !scheduleModal.classList.contains("invisible")) {
+                closeScheduleModal();
             }
         }
     });

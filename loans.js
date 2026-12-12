@@ -5,6 +5,12 @@
 
 document.addEventListener("DOMContentLoaded", async function () {
     const API_BASE = "http://localhost:3000/api";
+    const BACKEND_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
+    function resolveAssetUrl(url) {
+        if (!url) return "";
+        if (/^https?:\/\//i.test(url)) return url;
+        return `${BACKEND_ORIGIN}${url.startsWith("/") ? "" : "/"}${url}`;
+    }
     const token = localStorage.getItem("fincentrix_token");
 
     // State
@@ -370,7 +376,7 @@ document.addEventListener("DOMContentLoaded", async function () {
             if (metricFee) metricFee.textContent = `${currentLoan.processing_fee_percentage}%`;
 
             if (heroImage && (currentLoan.banner_image_url || currentLoan.image_url)) {
-                heroImage.src = currentLoan.banner_image_url || currentLoan.image_url;
+                heroImage.src = resolveAssetUrl(currentLoan.banner_image_url || currentLoan.image_url);
                 heroImage.alt = currentLoan.name;
             }
 

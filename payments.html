@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payments | Fincentrix</title>
+
+    <!-- Instant Client Route Guard -->
+    <script>
+        (function () {
+            const token = localStorage.getItem("fincentrix_token");
+            if (!token) {
+                window.location.replace("index.html");
+            }
+        })();
+    </script>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="brand-logo.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            DEFAULT: '#315cff',
+                            light: '#4778ff',
+                            dark: '#2450e8'
+                        },
+                        navy: {
+                            DEFAULT: '#102958',
+                            dark: '#071a43',
+                            darker: '#04102b'
+                        },
+                        muted: '#5f7491',
+                        surface: '#ffffff',
+                        'bg-main': '#f4f7fc'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        .sidebar .nav-link.active {
+            background: linear-gradient(135deg, rgba(49, 92, 255, 0.25), rgba(71, 120, 255, 0.12));
+        }
+
+        .sidebar .nav-link.active::before {
+            content: "";
+            position: absolute;
+            left: 0;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 3px;
+            height: 22px;
+            border-radius: 0 4px 4px 0;
+            background: #4778ff;
+        }
+
+        @media print {
+            @page {
+                margin: 14mm;
+            }
+            body {
+                background: #fff !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            body > *:not(#receiptModal) {
+                display: none !important;
+            }
+            #receiptModal {
+                position: static !important;
+                inset: auto !important;
+                display: block !important;
+                opacity: 1 !important;
+                visibility: visible !important;
+                background: transparent !important;
+                padding: 0 !important;
+            }
+            #receiptModal > div {
+                transform: none !important;
+                max-width: 100% !important;
+                max-height: none !important;
+                overflow: visible !important;
+                box-shadow: none !important;
+                border: 1px solid #cbd5e1 !important;
+            }
+            #closeReceiptModalBtn,
+            #receiptModal > div > div:last-child {
+                display: none !important;
+            }
+            #receiptPrintArea {
+                overflow: visible !important;
+                padding: 24px !important;
+                background: #fff !important;
+            }
+        }
+    </style>
+</head>
+
+<body class="bg-bg-main text-navy font-sans antialiased overflow-x-hidden">
+
+    <!-- SHARED UNIVERSAL SIDEBAR -->
+    <div id="sidebar-container" data-active="payments"></div>
+
+    <!-- MAIN CONTENT -->
+    <main class="lg:ml-[265px] min-h-screen transition-all duration-300">
+
+        <!-- MOBILE TOPBAR -->
+        <header class="lg:hidden sticky top-0 z-40 flex items-center justify-between px-4 h-16 bg-white/90 backdrop-blur-md border-b border-slate-200">
+            <button id="menuButton" class="h-10 w-10 rounded-xl bg-slate-100 text-navy grid place-items-center cursor-pointer" aria-label="Open menu">
+                <i class="fa-solid fa-bars"></i>
+            </button>
+            <fincentrix-logo href="dashboard2.html" theme="light" size="sm"></fincentrix-logo>
+            <a href="profile.html" id="topbarMobileAvatar" class="h-9 w-9 rounded-xl bg-gradient-to-br from-primary to-[#713bea] text-xs font-bold text-white grid place-items-center uppercase overflow-hidden">
+                FX
+            </a>
+        </header>
+
+        <div class="px-4 py-6 sm:px-6 sm:py-8 lg:px-10 lg:py-10 max-w-[1450px] mx-auto">
+
+            <!-- PAGE HEADER -->
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 sm:mb-8">
+                <div>
+                    <div class="mb-2 flex items-center gap-2 text-xs font-medium text-muted">
+                        <a href="dashboard2.html" class="hover:text-primary transition-colors">
+                            <i class="fa-solid fa-house mr-1"></i> Dashboard
+                        </a>
+                        <span>/</span>
+                        <span class="font-semibold text-navy">Payments</span>
+                    </div>
+                    <p class="mb-1 text-[10px] font-extrabold tracking-[1.6px] text-[#4263eb] uppercase">REPAYMENT HISTORY</p>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-navy">Payments &amp; Receipts</h1>
+                    <p class="mt-1 text-xs sm:text-sm text-slate-500">
+                        View all verified EMI repayments, principal &amp; interest splits, Razorpay references, and immutable Go ledger receipts.
+                    </p>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    <a href="dashboard2.html" class="inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-dark px-4 py-2.5 text-xs font-bold text-white shadow-sm transition">
+                        <i class="fa-solid fa-credit-card"></i>
+                        <span>Pay Next EMI</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 4 KPI SUMMARY CARDS -->
+            <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Total Paid Till Date</span>
+                        <p id="kpiTotalPaid" class="mt-1.5 text-2xl font-extrabold text-navy font-mono">₹0.00</p>
+                    </div>
+                    <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center text-lg">
+                        <i class="fa-solid fa-indian-rupee-sign"></i>
+                    </span>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Principal Repaid</span>
+                        <p id="kpiPrincipalPaid" class="mt-1.5 text-2xl font-extrabold text-primary font-mono">₹0.00</p>
+                    </div>
+                    <span class="w-11 h-11 rounded-xl bg-blue-50 text-primary grid place-items-center text-lg">
+                        <i class="fa-solid fa-chart-pie"></i>
+                    </span>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Interest Paid</span>
+                        <p id="kpiInterestPaid" class="mt-1.5 text-2xl font-extrabold text-slate-700 font-mono">₹0.00</p>
+                    </div>
+                    <span class="w-11 h-11 rounded-xl bg-indigo-50 text-indigo-600 grid place-items-center text-lg">
+                        <i class="fa-solid fa-percent"></i>
+                    </span>
+                </div>
+
+                <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] uppercase tracking-wider font-bold text-slate-400 block">Verified Payments</span>
+                        <p id="kpiPaymentCount" class="mt-1.5 text-2xl font-extrabold text-emerald-600 font-mono">0</p>
+                    </div>
+                    <span class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center text-lg">
+                        <i class="fa-solid fa-circle-check"></i>
+                    </span>
+                </div>
+            </section>
+
+            <!-- FILTER & SEARCH BAR -->
+            <section class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="relative flex-1 max-w-md">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input id="paymentSearchInput" type="text"
+                            placeholder="Search by loan name, ref, TXN ID, or Razorpay ID..."
+                            class="w-full h-10 pl-9 pr-4 rounded-xl border border-slate-200 bg-slate-50/70 text-xs text-navy placeholder:text-slate-400 focus:outline-none focus:border-primary focus:bg-white transition">
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        <span class="text-[11px] font-semibold text-slate-400">Method:</span>
+                        <select id="paymentMethodFilter" class="h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-navy focus:outline-none focus:border-primary cursor-pointer">
+                            <option value="ALL">All Methods</option>
+                            <option value="UPI">UPI</option>
+                            <option value="NETBANKING">Net Banking</option>
+                            <option value="CARD">Card / Wallet</option>
+                            <option value="RAZORPAY">Razorpay</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- PAYMENTS TABLE -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead class="bg-slate-50 text-[10px] uppercase tracking-wider text-slate-500 font-bold border-b border-slate-200">
+                            <tr>
+                                <th class="py-3.5 px-5">Date &amp; Time</th>
+                                <th class="py-3.5 px-4">Loan &amp; Installment</th>
+                                <th class="py-3.5 px-4 text-right">Principal / Interest</th>
+                                <th class="py-3.5 px-4 text-right">Total Paid</th>
+                                <th class="py-3.5 px-4">Gateway &amp; Ledger Ref</th>
+                                <th class="py-3.5 px-4 text-center">Status</th>
+                                <th class="py-3.5 px-5 text-right">Receipt</th>
+                            </tr>
+                        </thead>
+                        <tbody id="paymentsTableBody" class="divide-y divide-slate-100 text-slate-700">
+                            <tr>
+                                <td colspan="7" class="py-12 text-center text-slate-400">
+                                    <i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Loading your payment history...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- EMPTY STATE -->
+                <div id="paymentsEmptyState" class="hidden py-14 px-6 text-center">
+                    <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-400 grid place-items-center mx-auto mb-3 text-xl">
+                        <i class="fa-solid fa-receipt"></i>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-navy">No EMI Payments Recorded Yet</h3>
+                    <p class="mt-1 text-xs text-slate-500 max-w-md mx-auto">
+                        Once you make an EMI payment via Razorpay from your dashboard, every verified receipt and double-entry ledger transaction will appear here.
+                    </p>
+                    <a href="dashboard2.html" class="mt-4 inline-flex items-center gap-2 rounded-xl bg-primary hover:bg-primary-dark px-4 py-2.5 text-xs font-bold text-white transition">
+                        <i class="fa-solid fa-arrow-left"></i>
+                        <span>Go to Dashboard</span>
+                    </a>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- PRINTABLE PAYMENT RECEIPT MODAL -->
+    <div id="receiptModal" class="fixed inset-0 z-[220] bg-black/60 backdrop-blur-sm opacity-0 invisible transition-all duration-300 flex items-center justify-center p-4">
+        <div class="bg-white w-full max-w-lg max-h-[90vh] flex flex-col rounded-2xl shadow-2xl border border-slate-200 overflow-hidden transform scale-95 transition-all duration-300">
+            <div class="flex items-center justify-between px-6 py-4 bg-navy text-white shrink-0">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-500/20 grid place-items-center text-emerald-400">
+                        <i class="fa-solid fa-file-invoice-dollar text-sm"></i>
+                    </span>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Official EMI Payment Receipt</h3>
+                        <p id="rmTxnRef" class="text-[10px] text-emerald-200 font-mono">TXN-...</p>
+                    </div>
+                </div>
+                <button id="closeReceiptModalBtn" class="text-white/70 hover:text-white text-lg cursor-pointer">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div id="receiptPrintArea" class="p-6 space-y-4 overflow-y-auto flex-1">
+                <div class="flex items-center justify-between pb-3 border-b border-slate-200">
+                    <div>
+                        <p class="text-[10px] uppercase tracking-wider font-bold text-slate-400">Fincentrix Digital Bank</p>
+                        <h4 id="rmLoanName" class="text-sm font-extrabold text-navy">Personal Loan</h4>
+                        <p id="rmAppRef" class="text-[11px] font-mono text-slate-500">Ref: --</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                        <i class="fa-solid fa-circle-check mr-1"></i>VERIFIED &amp; PAID
+                    </span>
+                </div>
+
+                <div class="p-4 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between">
+                    <div>
+                        <span class="text-[10px] text-slate-500 block">Total Amount Paid</span>
+                        <span id="rmTotalAmount" class="text-2xl font-extrabold text-navy font-mono">₹0.00</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-[10px] text-slate-500 block">Installment</span>
+                        <span id="rmInstallment" class="text-sm font-extrabold text-primary font-mono">EMI #1</span>
+                    </div>
+                </div>
+
+                <div class="space-y-2 text-xs">
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Payment Date &amp; Time</span>
+                        <span id="rmPaidAt" class="font-semibold text-navy">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Scheduled Due Date</span>
+                        <span id="rmDueDate" class="font-mono font-semibold text-slate-700">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Principal Component</span>
+                        <span id="rmPrincipal" class="font-mono font-bold text-navy">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Interest Component</span>
+                        <span id="rmInterest" class="font-mono font-bold text-navy">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Late Fee</span>
+                        <span id="rmLateFee" class="font-mono font-semibold text-slate-700">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Closing Balance After EMI</span>
+                        <span id="rmClosingBal" class="font-mono font-bold text-emerald-700">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Payment Method</span>
+                        <span id="rmMethod" class="font-semibold text-navy">--</span>
+                    </div>
+                    <div class="flex justify-between py-1 border-b border-slate-100">
+                        <span class="text-slate-500">Razorpay Payment ID</span>
+                        <span id="rmRzpPaymentId" class="font-mono font-semibold text-slate-700">--</span>
+                    </div>
+                    <div class="flex justify-between py-1">
+                        <span class="text-slate-500">Go Ledger Transaction Ref</span>
+                        <span id="rmLedgerRef" class="font-mono font-bold text-primary">--</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2.5 shrink-0">
+                <button type="button" id="printReceiptBtn" class="px-4 h-9 rounded-xl bg-primary hover:bg-primary-dark text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer transition">
+                    <i class="fa-solid fa-print"></i>
+                    <span>Print Receipt</span>
+                </button>
+                <button type="button" id="receiptDoneBtn" class="px-4 h-9 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-bold text-xs cursor-pointer transition">
+                    Close
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="sidebar.js"></script>
+    <script src="payments.js"></script>
+</body>
+
+</html>

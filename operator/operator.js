@@ -941,11 +941,14 @@ window.operatorApp = {
         const pane = document.getElementById("pane-sanction");
         if (!pane) return;
 
-        const defaultAmount = app.sanctioned_amount || ai?.counterOffer?.amount || app.requested_amount;
-        const defaultTenure = app.sanctioned_tenure_months || ai?.counterOffer?.tenureMonths || app.requested_tenure_months;
-        const defaultRate = app.sanctioned_interest_rate || app.loanProduct?.minInterestRate || 10.5;
+        const defaultAmount = app.sanctionedAmount ?? app.sanctioned_amount ?? ai?.counterOffer?.amount ?? app.requestedAmount ?? app.requested_amount ?? 0;
+        const defaultTenure = app.sanctionedTenureMonths ?? app.sanctioned_tenure_months ?? ai?.counterOffer?.tenureMonths ?? app.requestedTenureMonths ?? app.requested_tenure_months ?? 12;
+        const defaultRate = app.sanctionedInterestRate ?? app.sanctioned_interest_rate ?? app.loanProduct?.minInterestRate ?? 10.5;
 
         const isDisbursed = app.status === "disbursed";
+        const isRejected = app.status === "rejected";
+        const isClosed = app.status === "closed";
+        const isFinalized = isDisbursed || isRejected || isClosed;
         const primaryBank = banks.find(b => b.is_primary) || banks[0];
 
         pane.innerHTML = `
@@ -991,7 +994,7 @@ window.operatorApp = {
                                 value="${defaultAmount}" 
                                 oninput="operatorApp.calculateLiveEmi()" 
                                 class="w-full px-3 py-2 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-brand-500"
-                                ${isDisbursed ? 'disabled' : ''}
+                                ${isFinalized ? 'disabled' : ''}
                             />
                         </div>
                         <div>
@@ -1002,7 +1005,7 @@ window.operatorApp = {
                                 value="${defaultTenure}" 
                                 oninput="operatorApp.calculateLiveEmi()" 
                                 class="w-full px-3 py-2 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-brand-500"
-                                ${isDisbursed ? 'disabled' : ''}
+                                ${isFinalized ? 'disabled' : ''}
                             />
                         </div>
                         <div>
@@ -1014,7 +1017,7 @@ window.operatorApp = {
                                 value="${defaultRate}" 
                                 oninput="operatorApp.calculateLiveEmi()" 
                                 class="w-full px-3 py-2 text-sm font-bold rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-brand-500"
-                                ${isDisbursed ? 'disabled' : ''}
+                                ${isFinalized ? 'disabled' : ''}
                             />
                         </div>
                     </div>
@@ -1032,14 +1035,22 @@ window.operatorApp = {
                             rows="2" 
                             placeholder="Add underwriting decision notes..." 
                             class="w-full px-3 py-2 text-xs rounded-xl border border-gray-200 dark:border-gray-700 dark:bg-gray-800 dark:text-white outline-none focus:ring-2 focus:ring-brand-500"
-                            ${isDisbursed ? 'disabled' : ''}>${app.operatorRemarks || ''}</textarea>
+                            ${isFinalized ? 'disabled' : ''}>${app.operatorRemarks || ''}</textarea>
                     </div>
 
                     <!-- Actions -->
                     <div class="mt-6 flex items-center justify-between border-t border-gray-100 dark:border-gray-800 pt-4">
                         ${isDisbursed ? `
-                            <div class="w-full text-center py-2 text-green-600 font-bold text-xs bg-green-50 rounded-xl">
+                            <div class="w-full text-center py-2.5 text-green-600 font-bold text-xs bg-green-50 dark:bg-green-500/15 dark:text-green-400 rounded-xl">
                                 <i class="fa-solid fa-circle-check"></i> Disbursed on ${new Date(app.disbursedAt).toLocaleDateString()} (Ref: ${app.disbursementRef})
+                            </div>
+                        ` : isRejected ? `
+                            <div class="w-full text-center py-2.5 text-red-600 font-bold text-xs bg-red-50 dark:bg-red-500/15 dark:text-red-400 border border-red-200 dark:border-red-500/30 rounded-xl">
+                                <i class="fa-solid fa-ban"></i> Application Rejected — No further sanction or disbursement actions allowed.
+                            </div>
+                        ` : isClosed ? `
+                            <div class="w-full text-center py-2.5 text-slate-600 font-bold text-xs bg-slate-100 dark:bg-white/10 dark:text-slate-300 rounded-xl">
+                                <i class="fa-solid fa-lock"></i> Loan Closed — All repayments completed.
                             </div>
                         ` : `
                             <button 
